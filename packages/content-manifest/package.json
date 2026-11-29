@@ -1,0 +1,20 @@
+{
+  "name": "@ya-admin-you-know/content-manifest",
+  "version": "0.1.1",
+  "description": "Discover site content and generate the shared editor manifest",
+  "type": "module",
+  "exports": {
+    ".": "./generator.mjs",
+    "./scan-sources": "./scan-sources.mjs"
+  },
+  "files": [
+    "generator.mjs",
+    "scan-sources.mjs"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}
