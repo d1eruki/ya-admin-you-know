@@ -12,7 +12,9 @@
 
 1. Включите Gmail API в Google Cloud, настройте OAuth в режиме Personal и скачайте JSON клиента типа Desktop app. Запустите `node scripts/authorize-gmail.mjs /путь/к/client.json sender@gmail.com` и подтвердите право отправлять письма. Скрипт сохранит доступ в локальный `.dev.vars`. Перезапустите dev, если он уже запущен.
 2. Для входа зарегистрируйте тестовый адрес и почту в локальной D1. Добавьте строку в `sites` и источник манифеста в `site_content_sources`.
-3. После локальной проверки выполните `node scripts/authorize-gmail.mjs --cloud`, чтобы перенести настройки Gmail в секреты Worker, затем `npm run deploy:api`. Для первой облачной настройки также нужны `AUTH_SECRET`, привязки D1 и приватного R2, применённые миграции и адрес интерфейса в `ALLOWED_ORIGINS`. Для сборки интерфейса задайте HTTPS-адрес Worker через `VITE_API_URL`.
+3. После локальной проверки выполните `node scripts/authorize-gmail.mjs --cloud`, чтобы перенести настройки Gmail в секреты Worker, затем `npm run deploy:api`. Для первой облачной настройки также нужны `AUTH_SECRET`, привязка D1, применённые миграции и адрес интерфейса в `ALLOWED_ORIGINS`. Для сборки интерфейса задайте HTTPS-адрес Worker через `VITE_API_URL`.
+
+Для загрузки новых изображений подключите приватный бакет R2 с привязкой `DRAFT_MEDIA` в `wrangler.jsonc`.
 
 ## Проверки безопасности
 

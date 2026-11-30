@@ -12,12 +12,6 @@
       "migrations_dir": "worker/migrations",
     },
   ],
-  "r2_buckets": [
-    {
-      "binding": "DRAFT_MEDIA",
-      "bucket_name": "ya-admin-you-know-draft-media",
-    },
-  ],
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
     "ALLOWED_ORIGINS": "http://127.0.0.1:5173,http://127.0.0.1:5195,https://d1eruki.github.io",
