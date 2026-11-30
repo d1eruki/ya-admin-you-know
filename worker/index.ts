@@ -1,14 +1,13 @@
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
+import { codeMailer, sendCodeMail, type MailEnv } from "./mail";
 
-interface Env {
+interface Env extends MailEnv {
   DB: D1Database;
   LOCAL_TEST_BRIDGE?: string;
   DRAFT_MEDIA?: R2Bucket;
   GITHUB_PUBLISH_TOKEN?: string;
   PUBLISH_WORKFLOW_SECRET?: string;
   PUBLISH_REPOSITORY?: string;
-  RESEND_API_KEY?: string;
-  MAIL_FROM?: string;
   AUTH_SECRET?: string;
   ALLOWED_ORIGINS: string;
 }
@@ -25,7 +24,7 @@ interface Challenge {
 }
 
 const codeLifetime = 600_000;
-const resendDelay = 60_000;
+const codeRequestCooldown = 60_000;
 const sessionLifetime = 8 * 60 * 60_000;
 const requestWindow = 600_000;
 const maxBodyBytes = 2048;
@@ -213,8 +212,8 @@ async function requestCode(request: Request, env: Env, revoke = false) {
     .first<Site>();
   const challengeId = crypto.randomUUID();
   if (!site) return json({ challengeId }, 202);
-  if (!env.MAIL_FROM || !env.RESEND_API_KEY)
-    throw new RequestError(503, "Отправка кодов ещё не настроена.");
+  const mailer = codeMailer(env, localBridge(env));
+  if (!mailer) throw new RequestError(503, "Отправка кодов ещё не настроена.");
 
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
@@ -246,7 +245,7 @@ async function requestCode(request: Request, env: Env, revoke = false) {
       codeHash,
       now,
       now + codeLifetime,
-      now - resendDelay,
+      now - codeRequestCooldown,
     )
     .first();
   if (!saved)
@@ -256,30 +255,13 @@ async function requestCode(request: Request, env: Env, revoke = false) {
     );
 
   try {
-    const bridge = localBridge(env);
     const action = revoke ? "отзыва всех сессий" : "входа";
-    const delivery = await fetch(
-      bridge ? bridge + "/mail" : "https://api.resend.com/emails",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": `login/${challengeId}`,
-        },
-        body: JSON.stringify({
-          from: env.MAIL_FROM,
-          to: [site.email],
-          subject: `Код ${action} в ya-admin-you-know`,
-          text: `Код ${action}: ${code}\nСайт: ${site.address}\nКод действует 10 минут.`,
-        }),
-        redirect: "manual",
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
-    const result = (await delivery.json()) as { id?: string };
-    if (!delivery.ok || !result.id)
-      throw new Error("Resend did not accept the message.");
+    await sendCodeMail(mailer, {
+      to: site.email,
+      subject: `Код ${action} в ya-admin-you-know`,
+      text: `Код ${action}: ${code}\nСайт: ${site.address}\nКод действует 10 минут.`,
+      challengeId,
+    });
   } catch {
     await env.DB.prepare(`DELETE FROM ${table} WHERE id = ?`)
       .bind(challengeId)
@@ -1203,7 +1185,9 @@ async function handle(request: Request, env: Env) {
     pathname === "/api/local/ready" &&
     request.method === "GET" &&
     localBridge(env) &&
-    request.headers.get("Authorization") === "Bearer " + env.RESEND_API_KEY
+    env.LOCAL_TEST_MAIL_TOKEN &&
+    request.headers.get("Authorization") ===
+      "Bearer " + env.LOCAL_TEST_MAIL_TOKEN
   )
     return new Response(null, { status: 204 });
   const workflow = /^\/api\/publications\/([^/]+)(?:\/media\/([^/]+))?$/.exec(

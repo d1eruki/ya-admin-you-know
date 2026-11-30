@@ -310,9 +310,13 @@ export async function startSecurityTestEnvironment(
       "utf8",
     );
     await writeFile(worker, data.replace(/^import type .*;\n/m, ""));
+    await copyFile(
+      path.join(projectRoot, "worker/mail.ts"),
+      path.join(directory, "mail.ts"),
+    );
     const localSecrets = {
       AUTH_SECRET: randomBytes(32).toString("hex"),
-      RESEND_API_KEY: mailKey,
+      LOCAL_TEST_MAIL_TOKEN: mailKey,
       GITHUB_PUBLISH_TOKEN: dispatchKey,
       PUBLISH_WORKFLOW_SECRET: workflowKey,
     };
@@ -344,7 +348,6 @@ export async function startSecurityTestEnvironment(
         vars: {
           LOCAL_TEST_BRIDGE: bridge,
           ALLOWED_ORIGINS: frontend,
-          MAIL_FROM: "test@example.invalid",
           PUBLISH_REPOSITORY: repository,
         },
       }),
